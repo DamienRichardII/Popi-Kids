@@ -4,7 +4,8 @@ import type { Captured } from "./paypal";
 import { SITE } from "./site";
 
 /** Serveur uniquement. Stripe Checkout (page de paiement hébergée par Stripe) via l'API REST : aucune dépendance, clés lues dans les variables d'environnement. */
-const key = () => (process.env.STRIPE_SECRET_KEY ?? "").trim();
+// Retire tout espace ou retour à la ligne collé par erreur dans la variable Vercel.
+const key = () => (process.env.STRIPE_SECRET_KEY ?? "").replace(/\s+/g, "");
 export const stripeConfigured = () => /^(sk|rk)_(test|live)_/.test(key());
 export const stripeEnv = () => (key().includes("_live_") ? "live" : "test");
 const countries = () => (process.env.STRIPE_SHIPPING_COUNTRIES ?? "FR").split(",").map((c) => c.trim().toUpperCase()).filter((c) => /^[A-Z]{2}$/.test(c));
@@ -12,11 +13,18 @@ const countries = () => (process.env.STRIPE_SHIPPING_COUNTRIES ?? "FR").split(",
 type Form = [string, string][];
 
 async function call<T>(method: "GET" | "POST", path: string, form?: Form, idem?: string): Promise<T> {
-  const r = await fetch(`https://api.stripe.com/v1/${path}`, {
-    method, cache: "no-store",
-    headers: { Authorization: `Bearer ${key()}`, ...(form ? { "Content-Type": "application/x-www-form-urlencoded" } : {}), ...(idem ? { "Idempotency-Key": idem } : {}) },
-    body: form ? new URLSearchParams(form).toString() : undefined,
-  });
+  let r: Response;
+  try {
+    r = await fetch(`https://api.stripe.com/v1/${path}`, {
+      method, cache: "no-store",
+      headers: { Authorization: `Bearer ${key()}`, ...(form ? { "Content-Type": "application/x-www-form-urlencoded" } : {}), ...(idem ? { "Idempotency-Key": idem } : {}) },
+      body: form ? new URLSearchParams(form).toString() : undefined,
+    });
+  } catch {
+    // Jamais de message d'erreur brut : il pourrait contenir la clé.
+    console.error("[stripe] connexion impossible", { path });
+    throw new Error("Stripe : connexion impossible.");
+  }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) {
     console.error("[stripe] refusé", { path, http: r.status, type: d?.error?.type, code: d?.error?.code, message: d?.error?.message });

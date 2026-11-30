@@ -68,6 +68,18 @@ describe("Stripe", () => {
     expect(mails).toHaveLength(2);
   });
 
+  it("clé collée avec retours à la ligne : nettoyée, jamais renvoyée au navigateur", async () => {
+    process.env.STRIPE_SECRET_KEY = "sk_test_ab\ncd ef";
+    let auth = "";
+    vi.stubGlobal("fetch", vi.fn((i: string | URL | Request, init?: RequestInit) => { if (String(i).includes("stripe.com")) auth = String((init?.headers as Record<string, string>).Authorization); return fakeFetch(i, init); }));
+    const { createCheckoutSession } = await import("@/lib/stripe");
+    const { priceOrder } = await import("@/lib/order");
+    await createCheckoutSession(await priceOrder([{ slug: "urban", qty: 1 }]), "POPI-K");
+    expect(auth).toBe("Bearer sk_test_abcdef");
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error('invalid header "Bearer sk_test_SECRET"'))));
+    await expect(createCheckoutSession(await priceOrder([{ slug: "urban", qty: 1 }]), "POPI-K2")).rejects.toThrow(/^Stripe : connexion impossible\.$/);
+  });
+
   it("session non payée : rien n'est encaissé", async () => {
     const { toCaptured } = await import("@/lib/stripe");
     expect(toCaptured({ id: "cs_test_x", payment_status: "unpaid" })).toBeNull();
