@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 
 /** Bouton mode nuit (Midnight Gold) / mode jour (Ivory Luxury). Masqué uniquement si NEXT_PUBLIC_THEME_SWITCHER="false". */
-export default function ThemeSwitcher() {
+export default function ThemeSwitcher({ label = false }: { label?: boolean } = {}) {
   const [theme, setTheme] = useState("ivory");
   useEffect(() => { setTheme(document.documentElement.dataset.theme ?? "ivory"); }, []);
   if (process.env.NEXT_PUBLIC_THEME_SWITCHER === "false") return null;
@@ -19,7 +19,7 @@ export default function ThemeSwitcher() {
       }}
     >
       {theme === "ivory" ? <Moon size={16} /> : <Sun size={16} />}
-      <span className="hidden 2xl:inline">{theme === "ivory" ? "Mode nuit" : "Mode jour"}</span>
+      <span className={label ? "" : "hidden 2xl:inline"}>{theme === "ivory" ? "Mode nuit" : "Mode jour"}</span>
     </button>
   );
 }
