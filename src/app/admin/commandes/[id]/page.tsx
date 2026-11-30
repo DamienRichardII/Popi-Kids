@@ -68,7 +68,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           {o.status === "paid" && o.customer_email && (
             <Card title="E-mails"><form action={resendConfirmation}><input type="hidden" name="id" value={o.id} /><button className="btn w-full border border-line">Renvoyer la confirmation au client</button></form></Card>
           )}
-          <Card title="PayPal"><p className="break-all text-xs text-muted">Commande : {o.paypal_order_id ?? "—"}<br />Transaction : {o.paypal_capture_id ?? "—"}</p></Card>
+          {o.payment_provider === "stripe"
+            ? <Card title="Stripe"><p className="break-all text-xs text-muted">Session : {o.stripe_session_id ?? "—"}<br />Paiement : {o.stripe_payment_intent ?? "—"}</p></Card>
+            : <Card title="PayPal"><p className="break-all text-xs text-muted">Commande : {o.paypal_order_id ?? "—"}<br />Transaction : {o.paypal_capture_id ?? "—"}</p></Card>}
         </div>
       </div>
     </div>

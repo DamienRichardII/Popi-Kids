@@ -50,7 +50,7 @@ export async function createOrder(o: PricedOrder, ref: string): Promise<{ id: st
   return { id: (await r.json()).id as string };
 }
 
-export type Captured = { status: string; id: string; reference?: string; captureId?: string; email?: string; name?: string;
+export type Captured = { status: string; id: string; provider?: "paypal" | "stripe"; reference?: string; captureId?: string; email?: string; name?: string;
   address?: { name?: string; line1?: string; line2?: string; city?: string; region?: string; postal_code?: string; country?: string } };
 
 export async function captureOrder(id: string): Promise<Captured> {

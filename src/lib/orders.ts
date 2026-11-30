@@ -4,7 +4,7 @@ import type { Captured } from "./paypal";
 
 export type Address = NonNullable<Captured["address"]>;
 export type OrderRow = {
-  id: string; ref: string; paypal_order_id: string | null; paypal_capture_id: string | null;
+  id: string; ref: string; paypal_order_id: string | null; paypal_capture_id: string | null; payment_provider?: "paypal" | "stripe"; stripe_session_id?: string | null; stripe_payment_intent?: string | null;
   status: "created" | "paid"; fulfilment: "a_preparer" | "en_preparation" | "expediee" | "livree";
   items: PricedItem[]; item_total: number; discount: number; shipping: number; personalisation: number; total: number;
   has_custom: boolean; customer_email: string | null; customer_name: string | null; shipping_address: Address | null;
@@ -21,16 +21,27 @@ export async function saveOrder(ref: string, paypalOrderId: string, o: PricedOrd
   });
 }
 
+/** Stripe : enregistre la commande dès la création de la session de paiement. */
+export async function saveStripeOrder(ref: string, sessionId: string, o: PricedOrder) {
+  await dbInsert("orders", {
+    ref, payment_provider: "stripe", stripe_session_id: sessionId, status: "created", items: o.items, item_total: o.itemTotal, discount: o.discount,
+    shipping: o.shipping, personalisation: o.personalisation, total: o.total, has_custom: o.items.some((i) => i.custom),
+  });
+}
+
 /** Marque la commande payée. `firstTime` = true une seule fois (pour n'envoyer les e-mails qu'une fois). */
 export async function finalizeOrder(c: Captured): Promise<{ order: OrderRow | null; firstTime: boolean }> {
-  const q = `paypal_order_id=eq.${encodeURIComponent(c.id)}`;
+  const stripe = c.provider === "stripe";
+  const col = stripe ? "stripe_session_id" : "paypal_order_id";
+  const q = `${col}=eq.${encodeURIComponent(c.id)}`;
   const existing = await dbSelect<OrderRow>("orders", `select=*&${q}&limit=1`);
   if (!existing[0]) {
     // Filet de sécurité : commande payée mais jamais enregistrée à la création.
-    await dbInsert("orders", { ref: c.reference ?? `POPI-${c.id}`, paypal_order_id: c.id, status: "created", items: [] }, { onConflict: "paypal_order_id", ignoreDuplicates: true });
+    await dbInsert("orders", { ref: c.reference ?? `POPI-${c.id}`, [col]: c.id, ...(stripe ? { payment_provider: "stripe" } : {}), status: "created", items: [] }, { onConflict: col, ignoreDuplicates: true });
   }
   const patch = {
-    status: "paid", paid_at: new Date().toISOString(), updated_at: new Date().toISOString(), paypal_capture_id: c.captureId ?? null,
+    status: "paid", paid_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    ...(stripe ? { stripe_payment_intent: c.captureId ?? null } : { paypal_capture_id: c.captureId ?? null }),
     customer_email: c.email?.toLowerCase() ?? null, customer_name: c.name ?? null, shipping_address: c.address ?? null,
   };
   const updated = await dbUpdate<OrderRow>("orders", `${q}&status=neq.paid`, patch);

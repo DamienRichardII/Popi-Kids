@@ -9,16 +9,26 @@ import { eur } from "@/lib/commerce";
 declare global { interface Window { paypal?: any } }
 
 /** Paiement PayPal + « Payer en 4X » (Pay Later). Le montant est recalculé côté serveur : le navigateur n'envoie que les articles et choix. */
-export default function PayPalCheckout({ clientId, env }: { clientId: string | null; env: "sandbox" | "live" }) {
+export default function PayPalCheckout({ clientId, env, stripe = false }: { clientId: string | null; env: "sandbox" | "live"; stripe?: boolean }) {
   const { lines, total, hydrated, clear } = useCart();
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ ref?: string } | null>(null);
+  const [redirecting, setRedirecting] = useState(false);
   const payRef = useRef<HTMLDivElement>(null);
   const laterRef = useRef<HTMLDivElement>(null);
   const msgRef = useRef<HTMLDivElement>(null);
   const linesRef = useRef(lines);
   linesRef.current = lines;
+  const payByCard = async () => {
+    setError(""); setRedirecting(true);
+    try {
+      const r = await fetch("/api/stripe/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines: payload() }) });
+      const d = await r.json();
+      if (!r.ok || !d.url) throw new Error(d.error ?? "Le paiement par carte est indisponible.");
+      window.location.assign(d.url);
+    } catch (e) { setError(e instanceof Error ? e.message : "Erreur de paiement."); setRedirecting(false); }
+  };
   const payload = () => linesRef.current.map((l) => ({ slug: l.slug, qty: l.qty, color: l.color, size: l.size, custom: l.custom }));
 
   useEffect(() => {
@@ -73,7 +83,7 @@ export default function PayPalCheckout({ clientId, env }: { clientId: string | n
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
         <h1 className="section-title text-4xl">Merci pour votre commande</h1>
-        <p className="mt-4 text-muted">Votre paiement a bien été reçu.{done.ref ? ` Référence : ${done.ref}.` : ""} PayPal vous envoie un reçu par e-mail.</p>
+        <p className="mt-4 text-muted">Votre paiement a bien été reçu.{done.ref ? ` Référence : ${done.ref}.` : ""} Un e-mail de confirmation vous est envoyé.</p>
         <Link href="/shop" className="btn btn-primary mx-auto mt-8 w-fit">Continuer mes achats</Link>
       </div>
     );
@@ -88,16 +98,22 @@ export default function PayPalCheckout({ clientId, env }: { clientId: string | n
           <CartLines />
           <div className="border-t border-line pt-2"><Totals />
             <p className="mt-3 flex justify-between text-lg font-medium"><span>Total (hors livraison)</span><span>{eur(total)}</span></p></div>
-          {!clientId ? (
+          {!clientId && !stripe ? (
             <p role="status" className="mt-6 rounded-lg border border-dashed border-line p-4 text-sm text-muted">Le paiement en ligne est en cours de configuration. Aucune commande ne peut être passée pour l&apos;instant.</p>
           ) : (
             <section aria-label="Paiement" className="mt-6">
-              {env === "sandbox" && <p className="mb-3 rounded-lg bg-surface-2 p-3 text-xs text-muted">Mode test : aucun vrai paiement n&apos;est effectué.</p>}
-              <div ref={msgRef} className="mb-3 text-sm" />
+              {(env === "sandbox" && clientId) && <p className="mb-3 rounded-lg bg-surface-2 p-3 text-xs text-muted">Mode test : aucun vrai paiement n&apos;est effectué.</p>}
+              {stripe && (
+                <>
+                  <button type="button" onClick={payByCard} disabled={redirecting} className="btn btn-primary w-full">{redirecting ? "Redirection…" : "Payer par carte bancaire"}</button>
+                  {clientId && <p className="my-3 text-center text-xs uppercase tracking-wider text-muted">ou</p>}
+                </>
+              )}
+              {clientId && <><div ref={msgRef} className="mb-3 text-sm" />
               <div ref={payRef} />
-              <div ref={laterRef} className="mt-3" />
+              <div ref={laterRef} className="mt-3" /></>}
               {error && <p role="alert" className="mt-3 text-sm text-[#b3261e]">{error}</p>}
-              <p className="mt-3 text-xs text-muted">Le paiement est sécurisé par PayPal. Les frais de livraison, s&apos;il y en a, sont indiqués avant validation.</p>
+              <p className="mt-3 text-xs text-muted">Le paiement est sécurisé par {stripe && clientId ? "Stripe et PayPal" : stripe ? "Stripe" : "PayPal"}. Les frais de livraison, s&apos;il y en a, sont indiqués avant validation.</p>
             </section>
           )}
         </>
