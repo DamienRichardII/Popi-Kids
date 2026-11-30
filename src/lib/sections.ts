@@ -1,7 +1,6 @@
 export const ADMIN_NAV = [
-  ["", "Tableau de bord"], ["produits", "Produits"], ["categories", "Catégories"], ["stocks", "Stocks"],
-  ["commandes", "Commandes"], ["clients", "Clients"], ["promotions", "Promotions"], ["livraisons", "Livraisons"],
-  ["contenu", "Contenu du site"], ["parametres", "Paramètres"],
+  ["", "Tableau de bord"], ["commandes", "Commandes"], ["personnalisations", "Personnalisations"],
+  ["newsletter", "Newsletter"], ["clients", "Clients"], ["parametres", "Paramètres"],
 ] as const;
 
 export const ACCOUNT_SECTIONS = [

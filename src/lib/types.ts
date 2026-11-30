@@ -39,7 +39,7 @@ export type CartLine = {
   qty: number;
   image: string;
   /** Personnalisation choisie (prénom ou description du dessin) */
-  custom?: { type: "prenom" | "phrase" | "logo"; text: string; font?: string; color?: string };
+  custom?: { type: "prenom" | "phrase" | "logo"; text: string; font?: string; color?: string; file?: string };
 };
 
 export type AdminStats = {

@@ -23,12 +23,24 @@ export default function ProductPurchase({ product: p, gallery: baseGallery, colo
   const [png, setPng] = useState<PngCheck | null>(null);
   const [cFont, setCFont] = useState<string>(PRINT_FONTS[0].id);
   const [cColor, setCColor] = useState<string>(PRINT_COLORS[0].name);
+  const [cFile, setCFile] = useState("");
+  const [uploading, setUploading] = useState(false);
   const onFile = async (f?: File) => {
-    setErr(""); setPng(null); setCText("");
+    setErr(""); setPng(null); setCText(""); setCFile("");
     if (!f) return;
     if (f.size > PNG_MAX_BYTES) { setPng({ ok: false, error: "Fichier trop lourd (10 Mo max)." }); return; }
     const r = inspectPng(new Uint8Array(await f.arrayBuffer()));
-    setPng(r); if (r.ok) setCText(f.name);
+    setPng(r);
+    if (!r.ok) return;
+    setUploading(true);
+    try {
+      const fd = new FormData(); fd.append("file", f);
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.key) { setPng({ ok: false, error: d.error ?? "Échec du téléversement, réessayez." }); return; }
+      setCFile(d.key); setCText(f.name);
+    } catch { setPng({ ok: false, error: "Échec du téléversement, réessayez." }); }
+    finally { setUploading(false); }
   };
   const gallery = colorGalleries?.[color] ?? baseGallery;
   const fav = favs.includes(p.id);
@@ -39,9 +51,10 @@ export default function ProductPurchase({ product: p, gallery: baseGallery, colo
   const submit = (then: "cart" | "buy") => {
     if (!noOptions && !size) { setErr("Veuillez choisir une taille."); return; }
     if (stock < 1) { setErr("Cette taille n'est plus disponible."); return; }
+    if (uploading) { setErr("Téléversement du fichier en cours, patientez un instant."); return; }
     if (cType && !cText.trim()) { setErr(cType === "prenom" ? "Indiquez le prénom à ajouter." : cType === "phrase" ? "Indiquez la phrase à imprimer." : "Ajoutez votre fichier PNG (fond transparent, 600 dpi)."); return; }
     setErr("");
-    add({ productId: p.id, slug: p.slug, name: p.name, price: p.price, color, size, qty: Math.min(qty, stock), image: p.colorImages?.[color]?.[0] ?? p.images[0] ?? "", ...(cType ? { custom: { type: cType, text: cText.trim(), ...(cType !== "logo" ? { font: cFont, color: cColor } : {}) } } : {}) });
+    add({ productId: p.id, slug: p.slug, name: p.name, price: p.price, color, size, qty: Math.min(qty, stock), image: p.colorImages?.[color]?.[0] ?? p.images[0] ?? "", ...(cType ? { custom: { type: cType, text: cText.trim(), ...(cType !== "logo" ? { font: cFont, color: cColor } : { file: cFile }) } } : {}) });
     if (then === "buy") router.push("/checkout"); else { setAdded(true); setTimeout(() => setAdded(false), 1800); }
   };
 
@@ -91,7 +104,7 @@ export default function ProductPurchase({ product: p, gallery: baseGallery, colo
             <p className="mb-3 text-sm text-muted">Ajoutez un prénom, une phrase ou votre propre fichier sur ce produit.{PRINT_PLACEMENT ? ` Emplacement : ${PRINT_PLACEMENT}.` : ""} Supplément de <strong className="font-medium text-fg">{eur(PERSONALISATION_FEE)}</strong> par article personnalisé.</p>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Type de personnalisation">
               {([["", "Sans"], ["prenom", "Un prénom"], ["phrase", "Une phrase"], ["logo", "Un fichier PNG"]] as const).map(([v, l]) => (
-                <button key={v} role="radio" aria-checked={cType === v} onClick={() => { setCType(v); setCText(""); setPng(null); setErr(""); }}
+                <button key={v} role="radio" aria-checked={cType === v} onClick={() => { setCType(v); setCText(""); setPng(null); setCFile(""); setErr(""); }}
                   className={`min-h-11 rounded-full border px-4 text-sm ${cType === v ? "border-primary bg-primary text-primary-fg" : "border-line"}`}>{l}</button>
               ))}
             </div>
@@ -132,8 +145,9 @@ export default function ProductPurchase({ product: p, gallery: baseGallery, colo
                     className="mt-1 block min-h-11 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm file:mr-3 file:rounded-full file:border-0 file:bg-primary file:px-4 file:py-2 file:text-primary-fg" />
                 </label>
                 {png && !png.ok && <p role="alert" className="mt-2 text-xs text-[#b3261e]">{png.error}</p>}
-                {png?.ok && <p role="status" className="mt-2 text-xs text-muted">Fichier valide ({png.width}×{png.height} px{png.dpi ? `, ${png.dpi} dpi` : ""}). {png.warning}</p>}
-                <p className="mt-2 text-xs text-muted">Le fichier est vérifié sur votre appareil. Après la commande, envoyez-le à {SITE.contactEmail} en indiquant votre numéro de commande.</p>
+                {uploading && <p role="status" className="mt-2 text-xs text-muted">Téléversement en cours…</p>}
+                {png?.ok && !uploading && cFile && <p role="status" className="mt-2 text-xs text-muted">Fichier reçu · valide ({png.width}×{png.height} px{png.dpi ? `, ${png.dpi} dpi` : ""}). {png.warning}</p>}
+                <p className="mt-2 text-xs text-muted">Votre fichier est transmis avec la commande : rien d'autre à envoyer.</p>
               </div>
             )}
             {cType && <p className="mt-3 text-sm font-medium">Prix avec personnalisation : {eur(p.price + PERSONALISATION_FEE)}</p>}

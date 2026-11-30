@@ -25,9 +25,11 @@ export default function Footer() {
           <p className="mb-3 text-sm text-muted">Nouveautés et offres, sans spam.</p>
           <form action="/api/newsletter" method="post" className="flex gap-2">
             <label htmlFor="nl" className="sr-only">Votre e-mail</label>
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
             <input id="nl" type="email" name="email" required placeholder="Votre e-mail" className="h-11 min-w-0 flex-1 rounded-full border border-line bg-surface px-4 text-sm outline-none focus:border-accent-strong" />
             <button className="btn btn-primary !min-h-11 !px-5 text-sm">OK</button>
           </form>
+          <p className="mt-2 text-xs text-muted">En vous inscrivant, vous acceptez de recevoir nos e-mails. Désinscription possible à tout moment.</p>
           {socials.length > 0 && <ul className="mt-5 flex gap-4 text-sm">{socials.map(([n, h]) => <li key={n}><a href={h} rel="noopener" className="capitalize underline">{n}</a></li>)}</ul>}
         </div>
       </div>

@@ -50,7 +50,10 @@ export async function createOrder(o: PricedOrder, ref: string): Promise<{ id: st
   return { id: (await r.json()).id as string };
 }
 
-export async function captureOrder(id: string): Promise<{ status: string; id: string; reference?: string }> {
+export type Captured = { status: string; id: string; reference?: string; captureId?: string; email?: string; name?: string;
+  address?: { name?: string; line1?: string; line2?: string; city?: string; region?: string; postal_code?: string; country?: string } };
+
+export async function captureOrder(id: string): Promise<Captured> {
   if (!/^[A-Z0-9]{10,30}$/.test(id)) throw new Error("Commande invalide.");
   const r = await fetch(`${BASE()}/v2/checkout/orders/${id}/capture`, { method: "POST", cache: "no-store", headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" } });
   if (!r.ok) {
@@ -59,5 +62,14 @@ export async function captureOrder(id: string): Promise<{ status: string; id: st
     throw new Error("PayPal : paiement non finalisé.");
   }
   const d = await r.json();
-  return { status: d.status as string, id: d.id as string, reference: d.purchase_units?.[0]?.custom_id as string | undefined };
+  const pu = d.purchase_units?.[0];
+  const a = pu?.shipping?.address;
+  const payerName = [d.payer?.name?.given_name, d.payer?.name?.surname].filter(Boolean).join(" ");
+  return {
+    status: d.status as string, id: d.id as string, reference: pu?.custom_id as string | undefined,
+    captureId: pu?.payments?.captures?.[0]?.id as string | undefined,
+    email: d.payer?.email_address as string | undefined,
+    name: (pu?.shipping?.name?.full_name as string | undefined) || payerName || undefined,
+    address: a ? { name: pu?.shipping?.name?.full_name, line1: a.address_line_1, line2: a.address_line_2, city: a.admin_area_2, region: a.admin_area_1, postal_code: a.postal_code, country: a.country_code } : undefined,
+  };
 }

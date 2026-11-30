@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { ArrowRight, Droplets, Leaf, Lock, Mail, Package, ShieldCheck, Truck, Users } from "lucide-react";
 import Hero, { type HeroSlide } from "@/components/Hero";
-import BundleCard from "@/components/BundleCard";
 import Visual from "@/components/Visual";
 import ProductGrid from "@/components/ProductGrid";
 import { CATEGORIES, eur, getProduct, getProducts, inStock } from "@/lib/commerce";
-import { BUNDLES, SWEAT_OFFER } from "@/lib/offers";
+import { SWEAT_OFFER } from "@/lib/offers";
 import { FAQ, REASSURANCE, SITE, TRUST } from "@/lib/site";
 
 const ICONS = { truck: Truck, leaf: Leaf, shield: ShieldCheck, package: Package, droplet: Droplets, users: Users, lock: Lock };
@@ -46,13 +45,7 @@ export default async function Home() {
   ];
 
   const essentials = (await Promise.all(ESSENTIALS.map(async (e) => ({ e, p: await getProduct(e.slug) })))).flatMap((x) => x.p ? [{ ...x.e, p: x.p }] : []);
-  const bundles = await Promise.all(BUNDLES.map(async (b) => {
-    const items = (await Promise.all(b.slugs.map((s) => getProduct(s)))).flatMap((p) => p ? [{
-      productId: p.id, slug: p.slug, name: p.name, price: p.price, image: p.images[0] ?? "",
-      visual: <Visual assetKey={p.images[0] ?? ""} alt={p.name} className="h-full w-full" sizes="25vw" position="50% 0%" />,
-    }] : []);
-    return { ...b, items };
-  }));
+  const winter = (await Promise.all(["nepal", "norway", "oslo", "america"].map((slug) => getProduct(slug)))).flatMap((p) => (p && inStock(p) ? [p] : []));
   return (
     <>
       <Hero slides={slides} />
@@ -122,12 +115,12 @@ export default async function Home() {
             <Link href="/collections/sweats-gilets" className="btn btn-primary mt-6 w-fit">Composer mon pack <ArrowRight size={16} /></Link>
           </div>
         </div>
-        {bundles.length > 0 && (
-          <ul className="mt-4 grid gap-4 md:grid-cols-2">
-            {bundles.map((b) => b.items.length === b.slugs.length && (
-              <li key={b.id}><BundleCard title={b.title} text={b.text} items={b.items} offer={b.offer} /></li>
-            ))}
-          </ul>
+        {winter.length > 0 && (
+          <div className="mt-10">
+            <h3 className="section-title mb-6 text-center text-2xl sm:text-3xl">Les vêtements d&apos;hiver</h3>
+            <ProductGrid products={winter} cols="lg:grid-cols-4" />
+            <div className="mt-6 text-center"><Link href="/collections/vestes-manteaux" className="btn btn-primary mx-auto w-fit">Voir vestes &amp; manteaux <ArrowRight size={16} /></Link></div>
+          </div>
         )}
       </section>
 
