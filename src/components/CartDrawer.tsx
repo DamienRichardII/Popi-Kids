@@ -1,6 +1,7 @@
 "use client";
 import { SWEAT_OFFER } from "@/lib/offers";
 import { fontLabel, PERSONALISATION_FEE } from "@/lib/personalisation";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -17,7 +18,9 @@ export function CartLines() {
         const k = lineKey(l);
         return (
           <li key={k} className="flex gap-4 py-4">
-            <div className="flex h-20 w-16 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-[9px] uppercase tracking-wider text-accent-strong">Visuel</div>
+            <div className="relative h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-surface-2">
+              {l.image && <Image src={`/assets/${l.image}.jpg`} alt={l.name} fill sizes="64px" className="object-cover" />}
+            </div>
             <div className="min-w-0 flex-1 text-sm">
               <Link href={`/product/${l.slug}`} className="serif block truncate text-lg">{l.name}</Link>
               {(l.color || l.size) && <p className="text-muted">{[l.color, l.size].filter(Boolean).join(" · ")}</p>}
