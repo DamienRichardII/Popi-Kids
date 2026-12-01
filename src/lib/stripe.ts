@@ -6,7 +6,8 @@ import { SITE } from "./site";
 /** Serveur uniquement. Stripe Checkout (page de paiement hébergée par Stripe) via l'API REST : aucune dépendance, clés lues dans les variables d'environnement. */
 // Retire tout espace ou retour à la ligne collé par erreur dans la variable Vercel.
 const key = () => (process.env.STRIPE_SECRET_KEY ?? "").replace(/\s+/g, "");
-export const stripeConfigured = () => /^(sk|rk)_(test|live)_/.test(key());
+// Une clé valide ne contient que lettres, chiffres et « _ » : une clé masquée copiée par erreur (« ••• » ou « *** ») est refusée avec un message clair.
+export const stripeConfigured = () => /^(sk|rk)_(test|live)_[A-Za-z0-9]+$/.test(key());
 export const stripeEnv = () => (key().includes("_live_") ? "live" : "test");
 const countries = () => (process.env.STRIPE_SHIPPING_COUNTRIES ?? "FR").split(",").map((c) => c.trim().toUpperCase()).filter((c) => /^[A-Z]{2}$/.test(c));
 
@@ -27,7 +28,7 @@ async function call<T>(method: "GET" | "POST", path: string, form?: Form, idem?:
   }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) {
-    console.error("[stripe] refusé", { path, http: r.status, type: d?.error?.type, code: d?.error?.code, message: d?.error?.message });
+    console.error("[stripe] refusé", { path, http: r.status, keyLen: key().length, keyBadChars: key().replace(/[A-Za-z0-9_]/g, "").length, type: d?.error?.type, code: d?.error?.code, message: d?.error?.message });
     throw new Error("Stripe : opération refusée.");
   }
   return d as T;
